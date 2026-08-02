@@ -2,6 +2,32 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { MacctlConfig } from "../config.js";
 import { AuditLogger } from "../security/audit.js";
 import { createDoctorTool } from "../tools/doctor.js";
+import {
+  createCaptureRegionTool,
+  createCaptureTool,
+  createCaptureWindowTool,
+  createListCapturableWindowsTool,
+  createListMonitorsTool,
+} from "../tools/screen.js";
+import {
+  createWindowCloseTool,
+  createWindowFocusTool,
+  createWindowGetActiveTool,
+  createWindowGetDesktopInfoTool,
+  createWindowListTool,
+  createWindowMoveTool,
+  createWindowSetStateTool,
+} from "../tools/windows.js";
+import {
+  createInputClickTool,
+  createInputDragTool,
+  createInputKeyHoldTool,
+  createInputMoveMouseTool,
+  createInputPressKeysTool,
+  createInputScrollTool,
+  createInputTypeTool,
+} from "../tools/input.js";
+import { createAxFindTool, createAxInvokeTool, createAxSetValueTool, createAxSnapshotTool } from "../tools/ax.js";
 import { MACCTL_VERSION } from "../version.js";
 import { ToolRegistry, wrapHandler, withConfirmField, type ToolContext } from "./registry.js";
 
@@ -13,6 +39,38 @@ export interface CreateServerOptions {
 function buildRegistry(): ToolRegistry {
   const registry = new ToolRegistry();
   registry.register(createDoctorTool());
+
+  // Screen (observe)
+  registry.register(createListMonitorsTool());
+  registry.register(createCaptureTool());
+  registry.register(createCaptureRegionTool());
+  registry.register(createCaptureWindowTool());
+  registry.register(createListCapturableWindowsTool());
+
+  // Windows (observe + interact)
+  registry.register(createWindowListTool());
+  registry.register(createWindowGetActiveTool());
+  registry.register(createWindowGetDesktopInfoTool());
+  registry.register(createWindowFocusTool());
+  registry.register(createWindowSetStateTool());
+  registry.register(createWindowMoveTool());
+  registry.register(createWindowCloseTool());
+
+  // Input (interact)
+  registry.register(createInputMoveMouseTool());
+  registry.register(createInputClickTool());
+  registry.register(createInputDragTool());
+  registry.register(createInputScrollTool());
+  registry.register(createInputTypeTool());
+  registry.register(createInputPressKeysTool());
+  registry.register(createInputKeyHoldTool());
+
+  // Accessibility (observe + interact)
+  registry.register(createAxSnapshotTool());
+  registry.register(createAxFindTool());
+  registry.register(createAxInvokeTool());
+  registry.register(createAxSetValueTool());
+
   return registry;
 }
 

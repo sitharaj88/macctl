@@ -10,6 +10,10 @@ import Foundation
 var handlers: [String: RPCHandler] = [:]
 registerCoreHandlers(&handlers)
 registerPermissionsHandlers(&handlers)
+registerCaptureHandlers(&handlers)
+registerWindowHandlers(&handlers)
+registerInputHandlers(&handlers)
+registerAXHandlers(&handlers)
 
 let decoder = JSONDecoder()
 let encoder = JSONEncoder()
@@ -64,5 +68,8 @@ while let line = readLine(strippingNewline: true) {
     }
 }
 
-// stdin closed (EOF) — parent has gone away or is shutting us down deliberately. Exit cleanly.
+// stdin closed (EOF) — parent has gone away or is shutting us down deliberately.
+// Release any keys still held down by input.keyHold before exiting, so a crashed/killed
+// parent never leaves a modifier key stuck down system-wide.
+releaseAllHeldKeys()
 exit(0)

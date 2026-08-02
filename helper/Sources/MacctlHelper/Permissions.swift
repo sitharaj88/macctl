@@ -138,6 +138,33 @@ private func statusPayload() -> JSONValue {
     ]
 }
 
+/// Throw a structured PERMISSION_MISSING error (matching src/native/helper.ts's mapHelperError)
+/// unless Accessibility is currently trusted. Call this at the top of every AX/input/window method
+/// before touching AXUIElement or CGEvent APIs.
+func requireAccessibility() throws {
+    guard checkAccessibility(prompt: false) == .granted else {
+        throw RPCError(
+            code: "PERMISSION_MISSING",
+            message: "Accessibility permission is required for this operation.",
+            permission: "accessibility",
+            app: findResponsibleApp()
+        )
+    }
+}
+
+/// Throw a structured PERMISSION_MISSING error unless Screen Recording is currently granted.
+/// Call this before any ScreenCaptureKit / CGWindowListCopyWindowInfo-title access.
+func requireScreenRecording() throws {
+    guard checkScreenRecording(prompt: false) == .granted else {
+        throw RPCError(
+            code: "PERMISSION_MISSING",
+            message: "Screen Recording permission is required for this operation.",
+            permission: "screen_recording",
+            app: findResponsibleApp()
+        )
+    }
+}
+
 func registerPermissionsHandlers(_ handlers: inout [String: RPCHandler]) {
     handlers["permissions.status"] = { _ in
         statusPayload()
