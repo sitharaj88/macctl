@@ -27,6 +27,8 @@
     "build:helper": "bash scripts/build-helper.sh",
     "build:all": "npm run build && npm run build:helper",
     "smoke": "node scripts/smoke.mjs",
+    "smoke:full": "node scripts/smoke.mjs --full",
+    "verify": "node scripts/verify-interactive.mjs",
     "doctor": "node dist/index.js doctor"
   },
   "dependencies": {

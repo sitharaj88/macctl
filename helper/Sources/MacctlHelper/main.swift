@@ -14,6 +14,7 @@ registerCaptureHandlers(&handlers)
 registerWindowHandlers(&handlers)
 registerInputHandlers(&handlers)
 registerAXHandlers(&handlers)
+registerClipboardHandlers(&handlers)
 
 let decoder = JSONDecoder()
 let encoder = JSONEncoder()

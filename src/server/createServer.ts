@@ -28,6 +28,26 @@ import {
   createInputTypeTool,
 } from "../tools/input.js";
 import { createAxFindTool, createAxInvokeTool, createAxSetValueTool, createAxSnapshotTool } from "../tools/ax.js";
+import {
+  createControlServiceTool,
+  createListInstalledAppsTool,
+  createListServicesTool,
+  createNotifyTool,
+  createProcessKillTool,
+  createProcessListTool,
+  createProcessStartTool,
+  createSystemInfoTool,
+} from "../tools/system.js";
+import {
+  createFileKnownFoldersTool,
+  createFileListTool,
+  createFileManageTool,
+  createFileReadTool,
+  createFileSearchTool,
+  createFileWriteTool,
+} from "../tools/files.js";
+import { createClipboardReadTool, createClipboardWriteTool } from "../tools/clipboard.js";
+import { createShellRunTool } from "../tools/shell.js";
 import { MACCTL_VERSION } from "../version.js";
 import { ToolRegistry, wrapHandler, withConfirmField, type ToolContext } from "./registry.js";
 
@@ -70,6 +90,31 @@ function buildRegistry(): ToolRegistry {
   registry.register(createAxFindTool());
   registry.register(createAxInvokeTool());
   registry.register(createAxSetValueTool());
+
+  // System / Process (observe + manage)
+  registry.register(createSystemInfoTool());
+  registry.register(createListServicesTool());
+  registry.register(createControlServiceTool());
+  registry.register(createListInstalledAppsTool());
+  registry.register(createNotifyTool());
+  registry.register(createProcessListTool());
+  registry.register(createProcessStartTool());
+  registry.register(createProcessKillTool());
+
+  // Files (observe + filesystem)
+  registry.register(createFileKnownFoldersTool());
+  registry.register(createFileListTool());
+  registry.register(createFileReadTool());
+  registry.register(createFileSearchTool());
+  registry.register(createFileWriteTool());
+  registry.register(createFileManageTool());
+
+  // Clipboard (interact)
+  registry.register(createClipboardReadTool());
+  registry.register(createClipboardWriteTool());
+
+  // Shell (shell)
+  registry.register(createShellRunTool());
 
   return registry;
 }
