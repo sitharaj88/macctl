@@ -1,0 +1,20 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+npm-debug.log*
+
+# Swift Package Manager build artifacts (helper is built locally / by CI, not committed)
+helper/.build/
+helper/.swiftpm/
+helper/*.xcodeproj
+
+# Prebuilt helper binary is a build artifact, not source — rebuilt by scripts/build-helper.sh
+# and shipped in published npm tarballs via package.json "files", but not tracked in git.
+native/bin/*
+!native/bin/.gitkeep
+
+# Editor / OS cruft
+.vscode/
+*.swp
+.env

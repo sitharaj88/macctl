@@ -1,0 +1,49 @@
+{
+  "name": "@sitharaj88/macctl",
+  "version": "0.1.0",
+  "description": "macOS desktop-automation MCP server — accessibility-tree-first control of windows, input, screen capture, and the system, exposed over the Model Context Protocol.",
+  "license": "Apache-2.0",
+  "author": "Sitharaj Seenivasan",
+  "type": "module",
+  "os": [
+    "darwin"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "macctl": "dist/index.js"
+  },
+  "files": [
+    "dist",
+    "native/bin",
+    "README.md",
+    "LICENSE",
+    "NOTICE",
+    "PRIVACY.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "build:helper": "bash scripts/build-helper.sh",
+    "build:all": "npm run build && npm run build:helper",
+    "smoke": "node scripts/smoke.mjs",
+    "doctor": "node dist/index.js doctor"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.20.2",
+    "systeminformation": "^5.28.6",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.1",
+    "typescript": "^5.9.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sitharaj88/macctl.git"
+  },
+  "homepage": "https://github.com/sitharaj88/macctl#readme",
+  "bugs": {
+    "url": "https://github.com/sitharaj88/macctl/issues"
+  }
+}
