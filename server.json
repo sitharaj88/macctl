@@ -1,0 +1,127 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.sitharaj88/macctl",
+  "title": "macctl",
+  "description": "macOS desktop-automation MCP server: accessibility-tree-first control of windows, input, screen capture, processes, files, and shell.",
+  "version": "0.1.0",
+  "repository": {
+    "url": "https://github.com/sitharaj88/macctl",
+    "source": "github"
+  },
+  "websiteUrl": "https://github.com/sitharaj88/macctl#readme",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/sitharaj88/macctl/main/assets/icon.svg",
+      "mimeType": "image/svg+xml",
+      "sizes": [
+        "any"
+      ]
+    }
+  ],
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@sitharaj88/macctl",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "MACCTL_PROFILE",
+          "description": "Permission profile: readonly (observation only), standard (adds desktop interaction and filesystem access), or full (adds process/service control and shell execution). Defaults to standard.",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string",
+          "default": "standard"
+        },
+        {
+          "name": "MACCTL_TIERS",
+          "description": "Comma-separated capability tiers, overriding the profile. Any of: observe, interact, filesystem, manage, shell.",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "MACCTL_ALLOWED_PATHS",
+          "description": "Colon-separated folders that file tools may access. Empty means the whole filesystem except protected paths.",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "MACCTL_DENIED_PATHS",
+          "description": "Colon-separated folders that file tools must never access, checked in addition to built-in protected paths.",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "MACCTL_CONFIRM_DESTRUCTIVE",
+          "description": "Set to false to skip user confirmation prompts for destructive actions. Defaults to true.",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string",
+          "default": "true"
+        },
+        {
+          "name": "MACCTL_AUDIT_LOG",
+          "description": "Path to the JSONL audit log. Defaults to ~/Library/Logs/macctl/audit.jsonl.",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "MACCTL_AUDIT_DISABLED",
+          "description": "Set to true to disable audit logging entirely. Defaults to false.",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string",
+          "default": "false"
+        },
+        {
+          "name": "MACCTL_MAX_IMAGE_WIDTH",
+          "description": "Screenshots are downscaled to at most this width in pixels. Defaults to 1600.",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string",
+          "default": "1600"
+        },
+        {
+          "name": "MACCTL_COMMAND_TIMEOUT_MS",
+          "description": "Timeout in milliseconds for shell_run and native helper requests. Defaults to 60000.",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string",
+          "default": "60000"
+        },
+        {
+          "name": "MACCTL_HELPER_PATH",
+          "description": "Override path to the macctl-helper native binary. Defaults to the prebuilt universal binary shipped inside the npm package.",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        }
+      ]
+    },
+    {
+      "registryType": "mcpb",
+      "identifier": "https://github.com/sitharaj88/macctl/releases/download/v0.1.0/macctl.mcpb",
+      "version": "0.1.0",
+      "fileSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "MACCTL_PROFILE",
+          "description": "Permission profile: readonly (observation only), standard (adds desktop interaction and filesystem access), or full (adds process/service control and shell execution). Defaults to standard.",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string",
+          "default": "standard"
+        }
+      ]
+    }
+  ]
+}

@@ -2,9 +2,20 @@
   "name": "@sitharaj88/macctl",
   "version": "0.1.0",
   "description": "macOS desktop-automation MCP server — accessibility-tree-first control of windows, input, screen capture, and the system, exposed over the Model Context Protocol.",
+  "mcpName": "io.github.sitharaj88/macctl",
   "license": "Apache-2.0",
   "author": "Sitharaj Seenivasan",
   "type": "module",
+  "keywords": [
+    "macos",
+    "automation",
+    "mcp",
+    "model-context-protocol",
+    "accessibility",
+    "desktop",
+    "screen-capture",
+    "claude"
+  ],
   "os": [
     "darwin"
   ],

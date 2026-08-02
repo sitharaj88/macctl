@@ -1,0 +1,41 @@
+# Patterns here use gitignore semantics, where an unanchored name matches at
+# ANY depth. Project-root paths are therefore anchored with a leading slash —
+# a bare `src/` would also match a same-named directory nested inside
+# node_modules, and the bundle would fail to start.
+
+/src/
+/helper/
+/scripts/
+/.github/
+/tsconfig.json
+/package-lock.json
+/.gitignore
+/.mcpbignore
+/*.mcpb
+/*.tgz
+/dist/**/*.map
+
+# Dev-only dependencies: `mcpb pack` archives node_modules as-is, which
+# otherwise includes the whole TypeScript compiler and its @types.
+/node_modules/typescript/
+/node_modules/@types/
+/node_modules/.bin/
+/node_modules/.package-lock.json
+
+# Dependency documentation. LICENSE and NOTICE files are deliberately kept:
+# the licences of the bundled packages (MIT, ISC, Apache-2.0) require their
+# notices to travel with the distributed code.
+/node_modules/**/*.md
+/node_modules/**/doc/
+/node_modules/**/docs/
+/node_modules/**/example/
+/node_modules/**/examples/
+/node_modules/**/.github/
+/node_modules/**/test/
+/node_modules/**/tests/
+
+# Explicitly NOT ignored (documented so this isn't accidentally "fixed" later):
+#   /dist/                    — built JS the server actually runs
+#   /native/bin/macctl-helper — prebuilt universal Swift helper binary
+#   /node_modules/            — @modelcontextprotocol/sdk, zod, systeminformation runtime deps
+#   README.md, LICENSE, NOTICE, PRIVACY.md, manifest.json

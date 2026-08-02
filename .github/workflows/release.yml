@@ -1,0 +1,253 @@
+name: Release
+
+# Builds the universal Swift helper + TypeScript server, optionally Developer-ID-signs and
+# notarizes the helper, packs a .mcpb bundle, attaches it to a GitHub Release, and publishes to
+# npm and the MCP registry.
+#
+# Trigger: push of a `v*` tag (e.g. `v0.1.0`), or manual workflow_dispatch.
+#   - workflow_dispatch on a non-tag ref runs the build/sign/notarize steps only (a useful dry
+#     run) — every publish-side-effecting step (GitHub Release, npm publish, MCP registry
+#     publish) is gated on the ref actually being a `refs/tags/*` ref, regardless of which event
+#     triggered the run.
+#
+# Every publish step is individually guarded: if the secrets it needs aren't configured (or the
+# step itself fails), it prints a notice/warning and the job continues rather than hard-failing
+# the whole release. This lets the workflow run end-to-end (producing an ad-hoc-signed,
+# non-notarized, un-published artifact) before the Apple Developer / npm / registry accounts are
+# fully wired up.
+#
+# ---------------------------------------------------------------------------------------------
+# Required GitHub secrets (repo or environment scoped — Settings > Secrets and variables > Actions)
+# ---------------------------------------------------------------------------------------------
+#   NPM_TOKEN                    npm automation token with publish rights for @sitharaj88/macctl.
+#                                 Without it: npm publish is skipped with a notice.
+#
+#   MACCTL_SIGN_ID                Developer ID Application signing identity (the certificate's
+#                                 common name, e.g. "Developer ID Application: Sitharaj
+#                                 Seenivasan (TEAMID1234)"). Without it: the helper is codesigned
+#                                 ad-hoc (`codesign -s -`), which is fine for local npm installs
+#                                 but will not satisfy Gatekeeper for a downloaded .mcpb.
+#
+#   BUILD_CERTIFICATE_BASE64      Developer ID Application .p12 certificate, base64-encoded
+#   P12_PASSWORD                  Password the .p12 was exported with
+#   KEYCHAIN_PASSWORD             Arbitrary password for the temporary CI keychain apple-actions/
+#                                 import-codesign-certs creates to hold the imported certificate
+#                                 (any random string is fine — it's thrown away at the end of the
+#                                 job along with the runner).
+#                                 These three, together with MACCTL_SIGN_ID, are all required for
+#                                 signing to actually happen (see CAN_SIGN below). Missing any one
+#                                 falls back to an ad-hoc build with a notice.
+#
+#   APPLE_ID                      Apple ID email used for notarization
+#   APPLE_TEAM_ID                 Developer Team ID (e.g. "TEAMID1234")
+#   APPLE_APP_PASSWORD            App-specific password for APPLE_ID (generate at
+#                                 appleid.apple.com > Sign-In and Security > App-Specific
+#                                 Passwords) — used with `xcrun notarytool submit`.
+#                                 Notarization additionally requires CAN_SIGN (a Developer-ID-
+#                                 signed binary is a prerequisite for notarization), so all of the
+#                                 signing secrets above are needed too. Missing any of them skips
+#                                 notarization with a notice (the release still produces an
+#                                 ad-hoc- or Developer-ID-signed-but-not-notarized binary).
+#
+#   (No secret is required for MCP registry publishing: `mcp-publisher login github-oidc` uses
+#   this workflow's own GitHub Actions OIDC token, federated against the io.github.sitharaj88
+#   namespace by virtue of this repo living under the sitharaj88 GitHub account. It needs the
+#   `id-token: write` permission below, not a secret. If the namespace hasn't been
+#   claimed/verified yet, or the mcp-publisher CLI isn't installable in a given run, this step
+#   prints a warning and is skipped — publish manually with:
+#     brew install mcp-publisher && mcp-publisher login github-oidc && mcp-publisher publish
+#   from a checkout of the tagged commit, after updating server.json's version/fileSha256 as the
+#   "Prepare server.json for this release" step below does.)
+# ---------------------------------------------------------------------------------------------
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write # create the GitHub Release and upload assets
+  id-token: write # mcp-publisher login github-oidc
+
+concurrency:
+  group: release-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # A tag-triggered run (or a workflow_dispatch explicitly run against a tag ref) is a "real"
+  # release: everything with side effects (GitHub Release, npm publish, MCP registry publish) is
+  # gated on this. A workflow_dispatch run against a branch just exercises the build/sign steps.
+  IS_RELEASE_REF: ${{ startsWith(github.ref, 'refs/tags/') }}
+  HAS_NPM_TOKEN: ${{ secrets.NPM_TOKEN != '' }}
+  CAN_SIGN: ${{ secrets.MACCTL_SIGN_ID != '' && secrets.BUILD_CERTIFICATE_BASE64 != '' && secrets.P12_PASSWORD != '' && secrets.KEYCHAIN_PASSWORD != '' }}
+  CAN_NOTARIZE: ${{ secrets.MACCTL_SIGN_ID != '' && secrets.BUILD_CERTIFICATE_BASE64 != '' && secrets.P12_PASSWORD != '' && secrets.KEYCHAIN_PASSWORD != '' && secrets.APPLE_ID != '' && secrets.APPLE_TEAM_ID != '' && secrets.APPLE_APP_PASSWORD != '' }}
+
+jobs:
+  build-sign-package:
+    name: Build, sign, package
+    runs-on: macos-14 # full Xcode install (needed for the SPM multi-arch build path)
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Sanity-check version matches tag
+        if: env.IS_RELEASE_REF == 'true'
+        run: |
+          set -euo pipefail
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          PKG_VERSION="$(node -p "require('./package.json').version")"
+          if [ "${TAG_VERSION}" != "${PKG_VERSION}" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} does not match package.json version ${PKG_VERSION}" >&2
+            exit 1
+          fi
+          echo "Releasing version ${PKG_VERSION}"
+
+      - name: Build TypeScript server
+        run: npm run build
+
+      - name: Import Developer ID certificate
+        if: env.CAN_SIGN == 'true'
+        uses: apple-actions/import-codesign-certs@v3
+        with:
+          p12-file-base64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
+          p12-password: ${{ secrets.P12_PASSWORD }}
+          keychain-password: ${{ secrets.KEYCHAIN_PASSWORD }}
+
+      - name: Build universal helper (Developer-ID-signed if configured, else ad-hoc)
+        run: npm run build:helper
+        env:
+          # build-helper.sh signs with this identity when set, and ad-hoc (`codesign -s -`) when
+          # empty — so passing '' here on an unsigned run is exactly the existing dev-machine
+          # behavior, not a special case.
+          MACCTL_SIGN_ID: ${{ env.CAN_SIGN == 'true' && secrets.MACCTL_SIGN_ID || '' }}
+
+      - name: Notice — ad-hoc signed build
+        if: env.CAN_SIGN != 'true'
+        run: |
+          echo "::notice::Developer ID signing secrets not fully configured (need MACCTL_SIGN_ID, BUILD_CERTIFICATE_BASE64, P12_PASSWORD, KEYCHAIN_PASSWORD) — helper is ad-hoc signed. Fine for npm installs; a downloaded .mcpb will not pass Gatekeeper until this is set up."
+
+      - name: Assert helper is a universal (arm64 + x86_64) binary
+        run: |
+          set -euo pipefail
+          archs="$(lipo -archs native/bin/macctl-helper)"
+          echo "native/bin/macctl-helper archs: ${archs}"
+          if [[ "${archs}" != *"x86_64"* || "${archs}" != *"arm64"* ]]; then
+            echo "::error::expected a universal binary containing both x86_64 and arm64, got: ${archs}" >&2
+            exit 1
+          fi
+
+      - name: Notarize helper binary
+        if: env.CAN_NOTARIZE == 'true'
+        run: |
+          set -euo pipefail
+          ditto -c -k --keepParent native/bin/macctl-helper macctl-helper-notarize.zip
+          xcrun notarytool submit macctl-helper-notarize.zip \
+            --apple-id "${APPLE_ID}" \
+            --team-id "${APPLE_TEAM_ID}" \
+            --password "${APPLE_APP_PASSWORD}" \
+            --wait
+          rm -f macctl-helper-notarize.zip
+          # Note: `xcrun stapler` only accepts bundle formats (.app/.pkg/.dmg/.framework) — it
+          # cannot staple a ticket onto a bare Mach-O executable. That's fine here: Gatekeeper
+          # falls back to an online notarization-ticket lookup keyed off the code signature for
+          # unbundled signed binaries, which is exactly what a CLI helper shipped inside an npm
+          # tarball or .mcpb zip needs.
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+
+      - name: Notice — notarization skipped
+        if: env.CAN_SIGN == 'true' && env.CAN_NOTARIZE != 'true'
+        run: |
+          echo "::notice::Helper is Developer-ID-signed but not notarized (need APPLE_ID, APPLE_TEAM_ID, APPLE_APP_PASSWORD) — a downloaded .mcpb may still trigger a Gatekeeper warning on first run."
+
+      - name: Doctor sanity check
+        run: node dist/index.js doctor
+
+      - name: Smoke test (standard profile)
+        run: npm run smoke
+
+      - name: Pack .mcpb bundle
+        run: npx --yes @anthropic-ai/mcpb pack . macctl.mcpb
+
+      - name: Compute release checksums
+        run: |
+          set -euo pipefail
+          shasum -a 256 macctl.mcpb | tee macctl.mcpb.sha256
+
+      - name: Prepare server.json for this release
+        if: env.IS_RELEASE_REF == 'true'
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          SHA="$(shasum -a 256 macctl.mcpb | awk '{print $1}')"
+          URL="https://github.com/sitharaj88/macctl/releases/download/${GITHUB_REF_NAME}/macctl.mcpb"
+          jq --arg version "${VERSION}" --arg sha "${SHA}" --arg url "${URL}" '
+            .version = $version
+            | .packages = ((.packages // []) | map(
+                if .registryType == "npm" then .version = $version
+                elif .registryType == "mcpb" then (.version = $version | .identifier = $url | .fileSha256 = $sha)
+                else . end
+              ))
+          ' server.json > server.json.release.tmp
+          mv server.json.release.tmp server.json
+          echo "Prepared server.json:"
+          cat server.json
+
+      - name: Create GitHub Release
+        if: env.IS_RELEASE_REF == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            macctl.mcpb
+            macctl.mcpb.sha256
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+
+      - name: Configure npm registry auth
+        if: env.IS_RELEASE_REF == 'true' && env.HAS_NPM_TOKEN == 'true'
+        run: echo "//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}" > "${HOME}/.npmrc"
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Publish to npm
+        if: env.IS_RELEASE_REF == 'true' && env.HAS_NPM_TOKEN == 'true'
+        run: npm publish --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Notice — npm publish skipped
+        if: env.IS_RELEASE_REF == 'true' && env.HAS_NPM_TOKEN != 'true'
+        run: echo "::notice::NPM_TOKEN not configured — skipping npm publish. Run 'npm publish --access public' manually."
+
+      - name: Install mcp-publisher
+        if: env.IS_RELEASE_REF == 'true'
+        id: install_mcp_publisher
+        continue-on-error: true
+        run: brew install mcp-publisher
+
+      - name: Publish to MCP registry
+        if: env.IS_RELEASE_REF == 'true' && steps.install_mcp_publisher.outcome == 'success'
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          mcp-publisher login github-oidc
+          mcp-publisher publish
+
+      - name: Notice — MCP registry publish skipped
+        if: env.IS_RELEASE_REF == 'true' && steps.install_mcp_publisher.outcome != 'success'
+        run: |
+          echo "::notice::mcp-publisher CLI could not be installed via Homebrew in this run — skipping MCP registry publish. From a checkout of this tag, run: brew install mcp-publisher && mcp-publisher login github-oidc && mcp-publisher publish (requires the io.github.sitharaj88 namespace to already be usable by this GitHub account/repo)."

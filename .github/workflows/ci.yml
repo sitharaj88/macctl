@@ -1,0 +1,72 @@
+name: CI
+
+# Runs on every push/PR to main. Builds the TypeScript server and the universal Swift helper,
+# then exercises the TCC-free parts of the tool surface via scripts/smoke.mjs.
+#
+# What this does NOT cover (by design — see the project plan, phase 8 notes):
+#   - TCC-gated tools (screen capture, window management, input, accessibility). GitHub-hosted
+#     macOS runners have no way to grant Accessibility / Screen Recording without SIP off, so
+#     `npm run smoke --full` and `scripts/verify-interactive.mjs` are manual pre-release checks
+#     the maintainer runs locally after granting permissions to their terminal/IDE.
+#   - Codesigning / notarization — that only matters for release artifacts, handled in release.yml.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch: {}
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: build + smoke (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, macos-15]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build TypeScript server
+        run: npm run build
+
+      - name: Build universal Swift helper
+        run: npm run build:helper
+
+      - name: Assert helper is a universal (arm64 + x86_64) binary
+        run: |
+          set -euo pipefail
+          archs="$(lipo -archs native/bin/macctl-helper)"
+          echo "native/bin/macctl-helper archs: ${archs}"
+          if [[ "${archs}" != *"x86_64"* || "${archs}" != *"arm64"* ]]; then
+            echo "::error::expected a universal binary containing both x86_64 and arm64, got: ${archs}" >&2
+            exit 1
+          fi
+
+      - name: Doctor (permission/health report — expected to report gaps on a bare CI runner)
+        run: node dist/index.js doctor
+
+      - name: Smoke test (standard profile, non-full — TCC-free tools only)
+        run: npm run smoke
+
+      - name: Smoke test (readonly profile — asserts reduced tool set)
+        run: npm run smoke
+        env:
+          MACCTL_PROFILE: readonly

@@ -1,0 +1,156 @@
+{
+  "manifest_version": "0.3",
+  "name": "macctl",
+  "display_name": "macctl",
+  "version": "0.1.0",
+  "description": "Accessibility-first macOS desktop automation for Claude: see the screen, read and drive application UIs, manage windows, processes, files and the shell — with tiered permissions and audit logging.",
+  "long_description": "macctl gives Claude first-class access to a Mac.\n\nIt can capture the screen or a single window, read the accessibility tree of any application to identify controls by role/title/identifier, drive the mouse and keyboard, manage windows, inspect processes and launchd services, work with files, and run shell commands.\n\nEvery capability belongs to a permission tier. Tools whose tier is disabled are never registered, so Claude cannot see or attempt them. The default profile enables observation, desktop interaction and file access, while process/service control and arbitrary shell execution stay off until you turn them on. Destructive actions ask for confirmation, and every call is written to a local audit log.\n\nNative capabilities (accessibility tree, input synthesis, screen capture, clipboard) are provided by a prebuilt, sandboxed-by-TCC Swift helper process — nothing is compiled on your machine and nothing is sent anywhere by macctl itself.",
+  "author": {
+    "name": "Sitharaj Seenivasan",
+    "email": "sitharaj.info@gmail.com",
+    "url": "https://sitharaj.in"
+  },
+  "icon": "assets/icon.svg",
+  "homepage": "https://github.com/sitharaj88/macctl",
+  "documentation": "https://github.com/sitharaj88/macctl#readme",
+  "support": "https://github.com/sitharaj88/macctl/issues",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sitharaj88/macctl"
+  },
+  "license": "Apache-2.0",
+  "keywords": [
+    "macos",
+    "automation",
+    "desktop",
+    "accessibility",
+    "screenshot",
+    "appkit"
+  ],
+  "privacy_policies": [
+    "https://github.com/sitharaj88/macctl/blob/main/PRIVACY.md"
+  ],
+  "server": {
+    "type": "node",
+    "entry_point": "dist/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/dist/index.js"
+      ],
+      "env": {
+        "MACCTL_PROFILE": "${user_config.profile}",
+        "MACCTL_ALLOWED_PATHS": "${user_config.allowed_paths}",
+        "MACCTL_CONFIRM_DESTRUCTIVE": "${user_config.confirm_destructive}",
+        "MACCTL_MAX_IMAGE_WIDTH": "${user_config.max_image_width}",
+        "MACCTL_COMMAND_TIMEOUT_MS": "${user_config.command_timeout_ms}"
+      },
+      "platform_overrides": {
+        "darwin": {
+          "command": "node"
+        }
+      }
+    }
+  },
+  "user_config": {
+    "profile": {
+      "type": "string",
+      "title": "Permission profile",
+      "description": "readonly = observation only (screenshots, window and system inspection). standard = adds desktop interaction and file access. full = adds launchd service/process control and arbitrary shell execution.",
+      "default": "standard",
+      "required": false
+    },
+    "allowed_paths": {
+      "type": "directory",
+      "title": "Allowed folders",
+      "description": "Restrict all file access to these folders. Leave empty to allow the whole home directory (plus /tmp and /Volumes), except TCC-sensitive paths such as Keychains and ~/.ssh, which are always denied.",
+      "multiple": true,
+      "required": false
+    },
+    "confirm_destructive": {
+      "type": "boolean",
+      "title": "Confirm destructive actions",
+      "description": "Ask before deleting/overwriting files, closing windows, terminating processes, or controlling launchd services.",
+      "default": true,
+      "required": false
+    },
+    "max_image_width": {
+      "type": "number",
+      "title": "Maximum screenshot width",
+      "description": "Screenshots are downscaled to this pixel width. Lower values use less of the conversation's context; raise it when small on-screen text must stay legible.",
+      "default": 1600,
+      "min": 320,
+      "max": 7680,
+      "required": false
+    },
+    "command_timeout_ms": {
+      "type": "number",
+      "title": "Shell command timeout (ms)",
+      "description": "Default timeout for shell_run before the command is terminated. Only relevant in the full profile, where the shell tier is enabled.",
+      "default": 60000,
+      "min": 1000,
+      "max": 600000,
+      "required": false
+    }
+  },
+  "compatibility": {
+    "claude_desktop": ">=0.10.0",
+    "platforms": [
+      "darwin"
+    ],
+    "runtimes": {
+      "node": ">=20.0.0"
+    }
+  },
+  "tools": [
+    { "name": "system_doctor", "description": "Report TCC permission status, native helper reachability, active profile/tiers, and version info." },
+    { "name": "list_monitors", "description": "List connected displays with frame, visible frame, and backing scale factor." },
+    { "name": "capture", "description": "Take a screenshot of a full display." },
+    { "name": "capture_region", "description": "Take a screenshot of a rectangular region in global screen points." },
+    { "name": "capture_window", "description": "Take a screenshot of a single window." },
+    { "name": "list_capturable_windows", "description": "List on-screen windows available for capture_window." },
+    { "name": "window_list", "description": "List all on-screen windows with an opaque windowHandle for follow-up calls." },
+    { "name": "window_get_active", "description": "Get the frontmost application and its focused window." },
+    { "name": "window_get_desktop_info", "description": "Get screen layout, system appearance, and cursor position." },
+    { "name": "window_focus", "description": "Activate a window's owning app and raise the window." },
+    { "name": "window_set_state", "description": "Minimize, restore, maximize, fullscreen, hide, or show a window." },
+    { "name": "window_move", "description": "Move and/or resize a window, returning the verified final frame." },
+    { "name": "window_close", "description": "Close a window by pressing its AXCloseButton." },
+    { "name": "input_move_mouse", "description": "Move the mouse cursor to a global screen point." },
+    { "name": "input_click", "description": "Click the mouse at a global screen point." },
+    { "name": "input_drag", "description": "Press, drag through interpolated points, and release." },
+    { "name": "input_scroll", "description": "Post a scroll-wheel event." },
+    { "name": "input_type", "description": "Type Unicode text at the current keyboard focus." },
+    { "name": "input_press_keys", "description": "Press a keyboard chord such as cmd+shift+4." },
+    { "name": "input_key_hold", "description": "Hold a single key down or release it." },
+    { "name": "ax_snapshot", "description": "Walk the accessibility tree of an app or window." },
+    { "name": "ax_find", "description": "Search an app's accessibility tree by role, title, value, or identifier." },
+    { "name": "ax_invoke", "description": "Perform an accessibility action (default AXPress) on an element." },
+    { "name": "ax_set_value", "description": "Set an element's value directly or via focus + select-all + type fallback." },
+    { "name": "system_info", "description": "Report CPU, memory, disk, network, battery, graphics, and macOS version." },
+    { "name": "list_services", "description": "List launchd services (running and installed LaunchAgents/LaunchDaemons)." },
+    { "name": "control_service", "description": "Restart, stop, start, enable, or disable a launchd LaunchAgent." },
+    { "name": "list_installed_apps", "description": "List installed applications with name, bundle id, version, and path." },
+    { "name": "notify", "description": "Show a macOS notification banner." },
+    { "name": "process_list", "description": "List running processes with cpu/mem/rss/elapsed/command." },
+    { "name": "process_start", "description": "Launch an application or open a document/URL, or spawn an executable." },
+    { "name": "process_kill", "description": "Terminate a process by pid, with optional escalation to SIGKILL." },
+    { "name": "file_known_folders", "description": "List well-known macOS folders with existence and allow-list status." },
+    { "name": "file_list", "description": "List a directory's entries, optionally recursive." },
+    { "name": "file_read", "description": "Read a file's contents as utf8 text or base64." },
+    { "name": "file_search", "description": "Search a directory tree by name glob and/or content regex." },
+    { "name": "file_write", "description": "Write, append to, or create a text/base64-encoded file." },
+    { "name": "file_manage", "description": "Copy, move, delete a file/directory, or create a directory." },
+    { "name": "clipboard_read", "description": "Read the current contents of the system clipboard." },
+    { "name": "clipboard_write", "description": "Replace the system clipboard contents with text or file references." },
+    { "name": "shell_run", "description": "Run a shell command via /bin/zsh -c and capture stdout/stderr/exit code." }
+  ],
+  "prompts": [
+    {
+      "name": "automate-mac-task",
+      "description": "Scaffold a careful, verified approach to automating a task on this Mac.",
+      "arguments": ["task"],
+      "text": "I want to automate this on my Mac: ${arguments.task}\n\nPlease work in this order:\n1. Survey the current state — list the relevant windows and take a screenshot before changing anything.\n2. Read the target application's UI tree with ax_snapshot or ax_find so you act on named elements, not guessed coordinates.\n3. Tell me your plan and what could go wrong before you execute it.\n4. Carry it out one step at a time, verifying after each step that the result matches what you expected.\n5. If a step does not do what you expected, stop and tell me rather than retrying blindly."
+    }
+  ]
+}
